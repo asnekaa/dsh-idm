@@ -1,0 +1,10 @@
+# Inserts the dsh-idm bundle into a DSH profile.
+# idmPath is optional: leave it empty to use IDM_PATH, IDM's registry entry,
+# and the standard install folders. defaultDirectory defaults to %USERPROFILE%\Downloads.
+- insert:
+    - id: dsh-idm
+      name: dsh-idm
+      config:
+        idmPath: ''
+        defaultDirectory: ''
+        guardShellDownloads: true

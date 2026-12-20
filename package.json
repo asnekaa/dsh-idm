@@ -1,0 +1,58 @@
+{
+  "name": "dsh-idm",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness plugin that hands file downloads to Internet Download Manager (IDM) on Windows.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "scripts",
+    "test",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "smoke": "node scripts/smoke-idm.mjs",
+    "check": "node --check index.js && node --check lib/idm.js && node --check lib/tools.js && node --check lib/guard.js"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.4"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "idm",
+    "internet-download-manager",
+    "download",
+    "windows"
+  ],
+  "author": "ASneka",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asnekaa/dsh-idm.git"
+  },
+  "bugs": {
+    "url": "https://github.com/asnekaa/dsh-idm/issues"
+  },
+  "homepage": "https://github.com/asnekaa/dsh-idm#readme",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

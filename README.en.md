@@ -1,0 +1,120 @@
+# dsh-idm
+
+Let DeepSeek Harness (DSH) hand file downloads to **Internet Download Manager (IDM)** on Windows.
+
+[中文 README](README.md)
+
+## What it does
+
+- **`idm_download`**: hands a download URL to the local IDM installation, optionally choosing a destination folder, a file name, and whether to start immediately or only add the link to IDM's queue.
+- **`idm_status`**: reports whether IDM is installed, its version, the `IDMan.exe` path, and whether IDM is running.
+- **Prefers IDM automatically**: while the plugin is enabled, DSH receives tool guidance to use `idm_download` instead of `curl`, `wget`, or PowerShell when it needs to save a remote file to disk. Reading web content still uses `web_fetch`.
+- **Blocks shell downloads**: while IDM can be detected, shell commands that save a download to disk (`curl -o/-O`, `wget`, `curl`/`wget` `> file` redirection, PowerShell `Invoke-WebRequest`/`Invoke-RestMethod -OutFile`, `Start-BitsTransfer -Destination`) are refused before running with a pointer to `idm_download`. Shell tools are recognized by their `command` parameter, not by tool name. When IDM cannot be found they are allowed so the download can still happen another way.
+- **Finds IDM automatically**: checks `IDM_PATH`, then the registry value `HKCU\Software\DownloadManager\ExePath`, then common install folders.
+- **Defaults to Downloads**: without `path`, files go to `%USERPROFILE%\Downloads`; missing folders are created, and `~` plus `%VARIABLE%` are expanded.
+- **No shell**: arguments go directly to `IDMan.exe`; only `http`, `https`, and `ftp` links are accepted; file names cannot contain path separators; credentials in URLs are hidden from results and UI titles.
+
+## Requirements
+
+- Windows 10 or 11
+- DSH `0.3.0-rc.4` or a compatible `0.3.x` release (`engines.dsh` is `^0.3.0-rc.4`)
+- A working Internet Download Manager installation (IDM 6.x)
+- No build step and no runtime npm dependencies
+
+## Install
+
+In DSH, open **Plugins** and choose **Add plugin**, then enter either of these:
+
+- **GitHub repository**: `github:asnekaa/dsh-idm` or `https://github.com/asnekaa/dsh-idm`.
+- **Local directory**: the plugin's absolute path, for example `D:\Dev\Repos\dsh-idm`.
+
+You can also install from a terminal with the DSH CLI (for profiles other than the Desktop-managed one):
+
+```bash
+dsh plugin --profile <profile> add github:asnekaa/dsh-idm
+```
+
+For the Desktop `desktop` profile, add it in the **Plugins** page. After installing, confirm that **dsh-idm** is enabled. The tools appear on the next model step; if the page does not refresh, start a new session or restart DSH.
+
+After installing, the `idm_status` tool can confirm the plugin is ready.
+
+## Usage
+
+With the plugin enabled, DSH's tool list gains `idm_download` and `idm_status`. When it needs to save a remote file to disk, DSH prefers to call `idm_download`, which hands the link to IDM (when to call it and how your request is understood is up to DSH itself); `idm_status` checks whether IDM is available and running. No manual command is needed.
+
+### `idm_download`
+
+| Parameter  | Required | Meaning                                                                                                                                                                       |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`      | yes      | An `http`, `https`, or `ftp` download link.                                                                                                                                   |
+| `path`     | no       | Destination directory. Absolute paths are used directly; relative paths resolve inside the default download directory; missing directories are created. Omit to use the default. |
+| `filename` | no       | A plain file name without folders. Omit to let IDM choose from the URL or the server response.                                                                                |
+| `start`    | no       | Defaults to `true` (start now). Set to `false` to add the link to IDM's queue without starting it (`/a`).                                                                     |
+
+The tool only hands the link to IDM. It **does not wait for the download to finish**; a successful result means the launch request was sent. Check the file on disk to confirm completion.
+
+### `idm_status`
+
+Takes no arguments. It reports whether IDM is installed, its version, the `IDMan.exe` path, how it was detected, and whether IDM is running. When IDM is missing, it lists the locations that were checked.
+
+## How it calls IDM
+
+It wraps IDM's official command-line interface:
+
+```text
+IDMan.exe /d <url> /p <directory> [/f <filename>] /n [/a]
+```
+
+- `/f` is passed only when `filename` is given.
+- `/n` is silent mode: IDM does not ask questions, but its download progress window still appears.
+- `/a` is appended only for `start: false`, adding the task to the queue without starting it.
+- `/q` is not used, so IDM does not exit after finishing.
+
+The plugin does not read or modify IDM's download list, and it cannot pause, resume, cancel, or query a task's progress. IDM may not be able to fetch links that require a browser login or cookies; this plugin only passes the URL.
+
+## Verification
+
+Verified locally:
+
+- `npm test`: all 32 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard).
+- `npm run smoke`: serves a tiny file over a temporary local HTTP address, downloads it through real IDM, and compares the contents.
+- Installed in DSH `0.3.0-rc.4`; live `idm_status` and `idm_download` calls downloaded a file through IDM and its contents were checked (Windows, IDM `v6.43b18 Full`).
+
+## Development
+
+```bash
+npm test          # unit tests; does not start IDM
+npm run check     # syntax checks
+npm run smoke     # real IDM run; creates one completed IDM entry and cleans up temp files
+```
+
+Layout:
+
+```text
+index.js               Host plugin entry (apply + inject)
+icon.svg               icon shown by Plugin Manager
+lib/idm.js             detection, validation, argument building, IDM launch, status
+lib/tools.js           idm_download / idm_status definitions and formatting
+lib/guard.js           shell download guard rules (tools/pre-execute)
+lib/errors.js          IdmError
+scripts/smoke-idm.mjs  real IDM smoke test
+test/                  node:test unit tests
+locale/                English and Chinese Plugin Manager metadata
+```
+
+## Limitations
+
+- Windows only; no tools are registered on other platforms.
+- IDM must be installed. Without it, `idm_download` fails and `idm_status` explains what was checked.
+- A successful result means the request was handed to IDM, not that the download finished.
+- No download queue management, progress, or speed queries.
+- Only `http`, `https`, and `ftp` links are accepted.
+- The shell download guard is a workflow preference, not a security boundary: it only recognizes common single-literal-URL forms and lets ambiguous commands (scripts, heredocs, substitutions, multiple URLs) through, as well as commands with custom headers, cookies, auth, or POST data (idm_download cannot forward those). It also cannot stop `web_fetch` followed by a local file write, or package-manager installs.
+
+## Disclaimer
+
+This is an unofficial community plugin and is not affiliated with Tonec Inc. or Internet Download Manager. IDM is a trademark of its owner; using this plugin requires your own legitimate IDM installation and license.
+
+## License
+
+[MIT](LICENSE)

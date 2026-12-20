@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-idm",
+    "description": "把下载任务交给这台 Windows 电脑上安装的 Internet Download Manager（IDM）。新增 idm_download 工具，可把链接交给 IDM 并指定保存目录和文件名；新增 idm_status 工具，查看 IDMan.exe 路径、版本和运行状态。DSH 保存文件时会优先使用 idm_download，而不是 curl、wget 或 PowerShell；IDM 可用时，shell 里的落盘下载命令会被拦截并引导改用 idm_download。需要本机已安装 IDM；未安装时工具会明确提示不可用。"
+  }
+}

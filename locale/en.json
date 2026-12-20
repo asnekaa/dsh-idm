@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-idm",
+    "description": "Hands file downloads to Internet Download Manager (IDM) installed on this Windows PC. Adds idm_download to send a URL to IDM with an optional folder and file name, plus idm_status to check the IDMan.exe path, version, and whether IDM is running. DSH is instructed to prefer idm_download over curl, wget, or PowerShell when saving files; while IDM is available, shell commands that save a download to disk are refused and pointed to idm_download. IDM must be installed; without it the tools say so clearly."
+  }
+}
