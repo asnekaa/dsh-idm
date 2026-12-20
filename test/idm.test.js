@@ -302,3 +302,63 @@ test('sendToIdm queues with /a and reports a missing IDM or directory failure', 
     (error) => error instanceof IdmError && error.code === 'IDM_REQUEST_INVALID',
   );
 });
+
+test('sendToIdm captures existing task ids before spawning and matches the new task by URL', async () => {
+  const exePath = 'D:\\IDM\\IDMan.exe';
+  const url = 'https://example.com/new-file.zip';
+  const events = [];
+  let regCalls = 0;
+  const child = new FakeChild();
+  const execFile = async (file, args) => {
+    if (String(file).toLowerCase().includes('reg')) {
+      regCalls += 1;
+      events.push(`reg-${regCalls}`);
+      return {
+        stdout: [
+          'HKEY_CURRENT_USER\\Software\\DownloadManager',
+          'HKEY_CURRENT_USER\\Software\\DownloadManager\\229',
+          ...(regCalls > 1 ? ['HKEY_CURRENT_USER\\Software\\DownloadManager\\300'] : []),
+        ].join('\r\n'),
+      };
+    }
+    events.push('powershell');
+    return {
+      stdout: JSON.stringify({
+        id: 300,
+        status: 'downloading',
+        statusCode: 1,
+        url,
+        fileName: 'new-file.zip',
+        savePath: null,
+        downloaded: 0,
+        totalSize: 0,
+        speed: null,
+        dateAdded: null,
+        lastResult: null,
+      }),
+    };
+  };
+  const spawn = () => {
+    events.push('spawn');
+    queueMicrotask(() => child.emit('spawn'));
+    return child;
+  };
+  const result = await sendToIdm(
+    { url, filename: 'new-file.zip' },
+    { idmPath: exePath },
+    {
+      platform: 'win32',
+      env: BASE_ENV,
+      existsSync: (candidate) => candidate === exePath,
+      readRegistryValue: () => undefined,
+      mkdirSync: () => {},
+      spawn,
+      execFile,
+      taskLookupTimeoutMs: 500,
+    },
+  );
+  assert.equal(result.id, 300);
+  assert.equal(events[0], 'reg-1');
+  assert.ok(events.indexOf('spawn') > 0, 'existing ids must be listed before spawn');
+  assert.ok(events.indexOf('spawn') < events.indexOf('powershell'));
+});

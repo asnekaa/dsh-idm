@@ -30,6 +30,8 @@ In DSH, open **Plugins** and choose **Add plugin**, then enter either of these:
 - **GitHub repository**: `github:asnekaa/dsh-idm` or `https://github.com/asnekaa/dsh-idm`.
 - **Local directory**: the plugin's absolute path, for example `D:\Dev\Repos\dsh-idm`.
 
+You can also ask DSH itself to install it, for example: “install the plugin `github:asnekaa/dsh-idm`”.
+
 You can also install from a terminal with the DSH CLI (for profiles other than the Desktop-managed one):
 
 ```bash
@@ -95,7 +97,7 @@ The task list and progress are read from IDM's download records in the registry 
 
 Verified locally:
 
-- `npm test`: all 42 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard, task list and progress).
+- `npm test`: all 44 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard, task list and progress).
 - `npm run smoke`: serves a tiny file over a temporary local HTTP address, downloads it through real IDM, and compares the contents.
 - Installed in DSH `0.3.0-rc.4`; live `idm_status`, `idm_download`, `idm_list`, and `idm_progress` calls downloaded a file through IDM, listed tasks, and read progress (Windows, IDM `v6.43b18 Full`).
 

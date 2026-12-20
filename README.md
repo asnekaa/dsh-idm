@@ -30,6 +30,8 @@
 - **GitHub 仓库**：`github:asnekaa/dsh-idm` 或 `https://github.com/asnekaa/dsh-idm`。
 - **本地目录**：插件的绝对路径，例如 `D:\Dev\Repos\dsh-idm`。
 
+也可以直接让 DSH 自己安装，例如对它说“帮我安装插件 `github:asnekaa/dsh-idm`”。
+
 也可以在终端里用 DSH CLI 安装（适用于非 Desktop 自带的 profile）：
 
 ```bash
@@ -95,7 +97,7 @@ IDMan.exe /d <url> /p <directory> [/f <filename>] /n [/a]
 
 本机已验证：
 
-- `npm test`：42 个测试全部通过（配置、检测、路径、文件名、URL、参数、启动、状态格式、入口注册、shell 下载拦截、任务列表与进度）。
+- `npm test`：44 个测试全部通过（配置、检测、路径、文件名、URL、参数、启动、状态格式、入口注册、shell 下载拦截、任务列表与进度）。
 - `npm run smoke`：向本机临时 HTTP 地址提供一个小文件，经真实 IDM 下载后比对内容一致。
 - 装入 DSH `0.3.0-rc.4` 后，实际调用 `idm_status`、`idm_download`、`idm_list`、`idm_progress`，成功由 IDM 下载并校验文件内容、列出任务并查询任务进度（Windows，IDM `v6.43b18 Full`）。
 

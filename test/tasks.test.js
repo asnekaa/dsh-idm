@@ -131,7 +131,11 @@ test('listTaskIds parses the registry subkey listing', async () => {
   ].join('\r\n');
   const ids = await listTaskIds({ platform: 'win32', execFile: fakeExec(out) });
   assert.deepEqual(ids, [229]);
-  assert.deepEqual(await listTaskIds({ platform: 'linux' }), []);
+  assert.equal(await listTaskIds({ platform: 'linux' }), null);
+  const broken = async () => {
+    throw new Error('reg unavailable');
+  };
+  assert.equal(await listTaskIds({ platform: 'win32', execFile: broken }), null);
 });
 
 test('waitForNewTaskId finds a newly created task and matches its URL', async () => {
@@ -157,6 +161,31 @@ test('waitForNewTaskId finds a newly created task and matches its URL', async ()
     execFile,
   });
   assert.equal(id, 231);
+});
+
+test('waitForNewTaskId never returns a task whose URL does not match', async () => {
+  const other = { ...SAMPLE, id: 231, url: 'http://127.0.0.1:5901/other.bin' };
+  const execFile = async (file, args) => {
+    if (String(file).toLowerCase().includes('reg')) {
+      return {
+        stdout: [
+          'HKEY_CURRENT_USER\\Software\\DownloadManager',
+          'HKEY_CURRENT_USER\\Software\\DownloadManager\\229',
+          'HKEY_CURRENT_USER\\Software\\DownloadManager\\231',
+        ].join('\r\n'),
+      };
+    }
+    return { stdout: JSON.stringify(other) };
+  };
+  const id = await waitForNewTaskId([229], {
+    url: 'http://127.0.0.1:5901/this-one.bin',
+    timeoutMs: 60,
+    intervalMs: 10,
+    platform: 'win32',
+    powershellPath: 'powershell.exe',
+    execFile,
+  });
+  assert.equal(id, null);
 });
 
 test('byte and duration formatting', () => {
