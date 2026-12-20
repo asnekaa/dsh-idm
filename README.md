@@ -6,7 +6,9 @@
 
 ## 它做什么
 
-- **`idm_download`**：把下载链接交给本机 IDM，可指定保存目录、文件名，以及立即下载还是只加入队列。
+- **`idm_download`**：把下载链接交给本机 IDM，可指定保存目录、文件名，以及立即下载还是只加入队列；返回任务 ID，便于后续查进度。
+- **`idm_list`**：列出 IDM 里的下载任务（最新在前），显示状态（下载中、排队中、已完成、已停止/取消、失败）、文件名、进度、速度和保存路径；可按状态筛选、限制条数。
+- **`idm_progress`**：按任务 ID 查询单个任务的状态、已下载大小、总大小、百分比、当前速度、剩余时间、保存路径、URL 和最近一条错误/提示信息。
 - **`idm_status`**：检查 IDM 是否安装、版本、`IDMan.exe` 路径和当前是否正在运行。
 - **自动优先使用 IDM**：插件启用期间，DSH 会收到工具指引——需要把网络文件保存到磁盘时，优先调用 `idm_download`，不要自己用 `curl`、`wget` 或 PowerShell 下载。只是读取网页内容时仍用 `web_fetch`。
 - **拦截 shell 下载**：只要能检测到 IDM，DSH 的 shell 工具里把下载存到磁盘的命令（`curl -o/-O`、`wget`、`curl`/`wget` 的 `> file` 重定向、PowerShell `Invoke-WebRequest`/`Invoke-RestMethod -OutFile`、`Start-BitsTransfer -Destination`）会在执行前被拒绝，并提示改用 `idm_download`。插件按工具参数里的 `command` 字段识别 shell 工具，不绑定具体工具名。找不到 IDM 时不拦截，仍然可以用别的方式下载。
@@ -40,7 +42,7 @@ Desktop 的 `desktop` profile 直接在 **Plugins** 页面添加即可。安装�
 
 ## 使用
 
-插件启用后，DSH 的工具里会多出 `idm_download` 和 `idm_status`。需要把网络文件保存到磁盘时，DSH 会优先调用 `idm_download` 把链接交给 IDM 下载（具体什么时候调用、怎么理解你的要求由 DSH 自己决定）；`idm_status` 用于检查 IDM 是否可用及运行状态。用户不需要手动执行命令。
+插件启用后，DSH 的工具里会多出 `idm_download`、`idm_list`、`idm_progress` 和 `idm_status`。需要把网络文件保存到磁盘时，DSH 会优先调用 `idm_download` 把链接交给 IDM 下载（具体什么时候调用、怎么理解你的要求由 DSH 自己决定）；`idm_list` / `idm_progress` 用来查看任务列表和单个任务的进度，`idm_status` 用于检查 IDM 是否可用及运行状态。用户不需要手动执行命令。
 
 ### `idm_download`
 
@@ -52,6 +54,23 @@ Desktop 的 `desktop` profile 直接在 **Plugins** 页面添加即可。安装�
 | `start`    | 否   | 默认 `true`，立即开始；设为 `false` 时只把任务加入 IDM 队列（`/a`），不开始下载。            |
 
 工具只负责把链接交给 IDM。**它不会等下载完成**，成功返回只代表启动请求已经发出；要确认文件真的下好了，请检查目标文件。
+
+返回结果里的 `Task ID` 就是 IDM 的任务编号，可以直接传给 `idm_progress`；如果当时还没拿到编号，用 `idm_list` 找。
+
+### `idm_list`
+
+| 参数     | 必填 | 说明                                                                                          |
+| -------- | ---- | --------------------------------------------------------------------------------------------- |
+| `status` | 否   | 只列出某种状态：`downloading`、`queued`、`completed`、`stopped`（暂停/已取消）、`failed`（失败）；默认 `all`。 |
+| `limit`  | 否   | 最多显示多少条（1–100），最新的在前；默认 20。                                                |
+
+### `idm_progress`
+
+| 参数 | 必填 | 说明                                              |
+| ---- | ---- | ------------------------------------------------- |
+| `id` | 是   | 数字任务 ID，来自 `idm_download` 的返回或 `idm_list`。 |
+
+进度、速度、大小等信息来自 IDM 写入注册表的记录，IDM 会定期更新，所以可能比 IDM 窗口里显示的晚一两秒；IDM 没在运行时读到的可能是上次保存的状态。
 
 ### `idm_status`
 
@@ -70,15 +89,15 @@ IDMan.exe /d <url> /p <directory> [/f <filename>] /n [/a]
 - `/a`：只在 `start: false` 时追加，把任务放进队列但不开始。
 - 不加 `/q`，所以下载完成后 IDM 不会自行退出。
 
-本插件不读取或修改 IDM 的下载列表，也不能暂停、继续、取消或查询某个任务的进度。需要登录态或浏览器 Cookie 的链接，IDM 不一定能直接下载；本插件只传递 URL。
+任务列表和进度是从 IDM 保存在注册表 `HKCU\Software\DownloadManager` 下的下载记录里读取的。本插件不会暂停、继续、取消或删除 IDM 里的任务。需要登录态或浏览器 Cookie 的链接，IDM 不一定能直接下载；本插件只传递 URL。
 
 ## 验证
 
 本机已验证：
 
-- `npm test`：32 个测试全部通过（配置、检测、路径、文件名、URL、参数、启动、状态格式、入口注册、shell 下载拦截）。
+- `npm test`：42 个测试全部通过（配置、检测、路径、文件名、URL、参数、启动、状态格式、入口注册、shell 下载拦截、任务列表与进度）。
 - `npm run smoke`：向本机临时 HTTP 地址提供一个小文件，经真实 IDM 下载后比对内容一致。
-- 装入 DSH `0.3.0-rc.4` 后，实际调用 `idm_status` 和 `idm_download`，成功由 IDM 下载并校验文件内容（Windows，IDM `v6.43b18 Full`）。
+- 装入 DSH `0.3.0-rc.4` 后，实际调用 `idm_status`、`idm_download`、`idm_list`、`idm_progress`，成功由 IDM 下载并校验文件内容、列出任务并查询任务进度（Windows，IDM `v6.43b18 Full`）。
 
 ## 开发
 
@@ -96,6 +115,8 @@ icon.svg               插件管理器显示的图标
 lib/idm.js             检测、校验、参数构造、启动 IDM、状态检查
 lib/tools.js           idm_download / idm_status 工具定义与输出格式
 lib/guard.js           shell 下载拦截规则（tools/pre-execute）
+lib/tasks.js           读取 IDM 任务列表与进度
+lib/idm-tasks.ps1      读取注册表任务信息的 PowerShell 脚本
 lib/errors.js          IdmError
 scripts/smoke-idm.mjs  真实 IDM 冒烟测试
 test/                  node:test 单元测试
@@ -107,7 +128,7 @@ locale/                插件管理器显示的中英文元数据
 - 仅支持 Windows；本插件在非 Windows 平台不注册工具。
 - 必须安装 IDM；未安装时 `idm_download` 会报错，`idm_status` 会说明没找到。
 - 工具返回的是“已交给 IDM”，不是“下载完成”。
-- 不管理下载队列，也不查询进度或速度。
+- 不暂停、继续、取消或删除 IDM 任务；任务列表和进度来自 IDM 写入注册表的记录，可能略有延迟，IDM 未运行时是上次保存的状态。
 - 目前只接受 `http`、`https`、`ftp` 链接。
 - shell 下载拦截只是工作流偏好，不是安全边界：只识别单个字面 URL 的常见写法，脚本文件、heredoc、命令替换、多 URL 等有歧义的命令会放行；带自定义请求头、Cookie、认证或 POST 数据的命令也会放行（`idm_download` 无法转发这些语义）；它也拦不住 `web_fetch` 之后自己写文件或包管理器安装。
 

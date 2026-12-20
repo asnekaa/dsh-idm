@@ -43,8 +43,13 @@ test('apply registers both IDM tools as effects on Windows', () => {
     },
   };
   withPlatform('win32', () => apply(ctx, { idmPath: '', defaultDirectory: '' }));
-  assert.deepEqual(registered, ['idm_download', 'idm_status']);
-  assert.deepEqual(effects.map((effect) => effect.label), ['dsh-idm: idm_download', 'dsh-idm: idm_status']);
+  assert.deepEqual(registered, ['idm_download', 'idm_status', 'idm_list', 'idm_progress']);
+  assert.deepEqual(effects.map((effect) => effect.label), [
+    'dsh-idm: idm_download',
+    'dsh-idm: idm_status',
+    'dsh-idm: idm_list',
+    'dsh-idm: idm_progress',
+  ]);
   assert.deepEqual(listeners, ['tools/pre-execute']);
   for (const effect of effects) {
     assert.equal(typeof effect.dispose, 'function');

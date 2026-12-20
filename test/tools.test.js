@@ -106,5 +106,5 @@ test('formatIdmStatus reports found and missing states', () => {
   );
   assert.match(missing, /IDM installed: no/);
   assert.match(missing, /Checked:/);
-  assert.match(missing, /set idmPath/);
+  assert.match(missing, /ExePath/);
 });

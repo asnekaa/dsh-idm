@@ -1,11 +1,16 @@
-import { createIdmDownloadTool, createIdmStatusTool } from './lib/tools.js';
+import {
+  createIdmDownloadTool,
+  createIdmListTool,
+  createIdmProgressTool,
+  createIdmStatusTool,
+} from './lib/tools.js';
 import { normalizeConfig } from './lib/idm.js';
 import { createShellDownloadGuard } from './lib/guard.js';
 
 /** Stable Loader identity. */
 export const name = 'dsh-idm';
 
-/** The tools registry is required; the plugin registers idm_download and idm_status. */
+/** The tools registry is required; the plugin registers its IDM tools there. */
 export const inject = ['tools'];
 
 /**
@@ -19,12 +24,15 @@ export function apply(ctx, config) {
   if (process.platform !== 'win32') return;
   ctx.effect(() => ctx.tools.register(createIdmDownloadTool(options)), 'dsh-idm: idm_download');
   ctx.effect(() => ctx.tools.register(createIdmStatusTool(options)), 'dsh-idm: idm_status');
+  ctx.effect(() => ctx.tools.register(createIdmListTool()), 'dsh-idm: idm_list');
+  ctx.effect(() => ctx.tools.register(createIdmProgressTool()), 'dsh-idm: idm_progress');
   if (options.guardShellDownloads) {
     ctx.on('tools/pre-execute', createShellDownloadGuard(options));
   }
 }
 
-export { createIdmDownloadTool, createIdmStatusTool } from './lib/tools.js';
+export { createIdmDownloadTool, createIdmListTool, createIdmProgressTool, createIdmStatusTool } from './lib/tools.js';
 export { IdmError } from './lib/errors.js';
 export { createShellDownloadGuard, inspectShellDownload, refusalReason } from './lib/guard.js';
 export * from './lib/idm.js';
+export * from './lib/tasks.js';

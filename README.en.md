@@ -6,7 +6,9 @@ Let DeepSeek Harness (DSH) hand file downloads to **Internet Download Manager (I
 
 ## What it does
 
-- **`idm_download`**: hands a download URL to the local IDM installation, optionally choosing a destination folder, a file name, and whether to start immediately or only add the link to IDM's queue.
+- **`idm_download`**: hands a download URL to the local IDM installation, optionally choosing a destination folder, a file name, and whether to start immediately or only add the link to IDM's queue; returns the task id for later progress checks.
+- **`idm_list`**: lists IDM download tasks, newest first, with status (downloading, queued, completed, stopped/cancelled, failed), file name, progress, speed, and save path; can filter by status and limit the count.
+- **`idm_progress`**: shows one task's status, downloaded and total size, percentage, current speed, remaining time, save path, URL, and last error/message.
 - **`idm_status`**: reports whether IDM is installed, its version, the `IDMan.exe` path, and whether IDM is running.
 - **Prefers IDM automatically**: while the plugin is enabled, DSH receives tool guidance to use `idm_download` instead of `curl`, `wget`, or PowerShell when it needs to save a remote file to disk. Reading web content still uses `web_fetch`.
 - **Blocks shell downloads**: while IDM can be detected, shell commands that save a download to disk (`curl -o/-O`, `wget`, `curl`/`wget` `> file` redirection, PowerShell `Invoke-WebRequest`/`Invoke-RestMethod -OutFile`, `Start-BitsTransfer -Destination`) are refused before running with a pointer to `idm_download`. Shell tools are recognized by their `command` parameter, not by tool name. When IDM cannot be found they are allowed so the download can still happen another way.
@@ -40,7 +42,7 @@ After installing, the `idm_status` tool can confirm the plugin is ready.
 
 ## Usage
 
-With the plugin enabled, DSH's tool list gains `idm_download` and `idm_status`. When it needs to save a remote file to disk, DSH prefers to call `idm_download`, which hands the link to IDM (when to call it and how your request is understood is up to DSH itself); `idm_status` checks whether IDM is available and running. No manual command is needed.
+With the plugin enabled, DSH's tool list gains `idm_download`, `idm_list`, `idm_progress`, and `idm_status`. When it needs to save a remote file to disk, DSH prefers to call `idm_download`, which hands the link to IDM (when to call it and how your request is understood is up to DSH itself); `idm_list` and `idm_progress` read the task list and one task's progress, and `idm_status` checks whether IDM is available and running. No manual command is needed.
 
 ### `idm_download`
 
@@ -52,6 +54,23 @@ With the plugin enabled, DSH's tool list gains `idm_download` and `idm_status`. 
 | `start`    | no       | Defaults to `true` (start now). Set to `false` to add the link to IDM's queue without starting it (`/a`).                                                                     |
 
 The tool only hands the link to IDM. It **does not wait for the download to finish**; a successful result means the launch request was sent. Check the file on disk to confirm completion.
+
+The `Task ID` in the result is IDM's task id and can be passed to `idm_progress`; if it was not available yet, find it with `idm_list`.
+
+### `idm_list`
+
+| Parameter | Required | Meaning |
+| --------- | -------- | ------- |
+| `status`  | no       | Only list one status: `downloading`, `queued`, `completed`, `stopped` (paused/cancelled), `failed`; defaults to `all`. |
+| `limit`   | no       | Maximum number of tasks to show (1–100), newest first; defaults to 20. |
+
+### `idm_progress`
+
+| Parameter | Required | Meaning |
+| --------- | -------- | ------- |
+| `id`      | yes      | Numeric task id from the `idm_download` result or from `idm_list`. |
+
+Progress, speed, and size come from the record IDM writes to the registry. IDM updates it periodically, so values may lag one or two seconds behind its window; while IDM is not running they may be the last saved values.
 
 ### `idm_status`
 
@@ -70,15 +89,15 @@ IDMan.exe /d <url> /p <directory> [/f <filename>] /n [/a]
 - `/a` is appended only for `start: false`, adding the task to the queue without starting it.
 - `/q` is not used, so IDM does not exit after finishing.
 
-The plugin does not read or modify IDM's download list, and it cannot pause, resume, cancel, or query a task's progress. IDM may not be able to fetch links that require a browser login or cookies; this plugin only passes the URL.
+The task list and progress are read from IDM's download records in the registry under `HKCU\Software\DownloadManager`. The plugin does not pause, resume, cancel, or delete IDM tasks. IDM may not be able to fetch links that require a browser login or cookies; this plugin only passes the URL.
 
 ## Verification
 
 Verified locally:
 
-- `npm test`: all 32 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard).
+- `npm test`: all 42 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard, task list and progress).
 - `npm run smoke`: serves a tiny file over a temporary local HTTP address, downloads it through real IDM, and compares the contents.
-- Installed in DSH `0.3.0-rc.4`; live `idm_status` and `idm_download` calls downloaded a file through IDM and its contents were checked (Windows, IDM `v6.43b18 Full`).
+- Installed in DSH `0.3.0-rc.4`; live `idm_status`, `idm_download`, `idm_list`, and `idm_progress` calls downloaded a file through IDM, listed tasks, and read progress (Windows, IDM `v6.43b18 Full`).
 
 ## Development
 
@@ -96,6 +115,8 @@ icon.svg               icon shown by Plugin Manager
 lib/idm.js             detection, validation, argument building, IDM launch, status
 lib/tools.js           idm_download / idm_status definitions and formatting
 lib/guard.js           shell download guard rules (tools/pre-execute)
+lib/tasks.js           reads IDM task list and progress
+lib/idm-tasks.ps1      PowerShell helper that reads task records from the registry
 lib/errors.js          IdmError
 scripts/smoke-idm.mjs  real IDM smoke test
 test/                  node:test unit tests
@@ -107,7 +128,7 @@ locale/                English and Chinese Plugin Manager metadata
 - Windows only; no tools are registered on other platforms.
 - IDM must be installed. Without it, `idm_download` fails and `idm_status` explains what was checked.
 - A successful result means the request was handed to IDM, not that the download finished.
-- No download queue management, progress, or speed queries.
+- No pause, resume, cancel, or delete of IDM tasks; task list and progress come from the records IDM writes to the registry, may lag slightly, and show the last saved state while IDM is not running.
 - Only `http`, `https`, and `ftp` links are accepted.
 - The shell download guard is a workflow preference, not a security boundary: it only recognizes common single-literal-URL forms and lets ambiguous commands (scripts, heredocs, substitutions, multiple URLs) through, as well as commands with custom headers, cookies, auth, or POST data (idm_download cannot forward those). It also cannot stop `web_fetch` followed by a local file write, or package-manager installs.
 

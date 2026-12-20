@@ -232,9 +232,11 @@ test('sendToIdm validates, creates the folder, and hands the URL to the configur
       readRegistryValue,
       mkdirSync: (directory, options) => calls.mkdir.push({ directory, options }),
       spawn,
+      resolveTaskId: async () => 4242,
     },
   );
   assert.equal(result.status, 'started');
+  assert.equal(result.id, 4242);
   assert.equal(result.url, 'https://example.com/a.zip');
   assert.equal(result.directory, 'C:\\Users\\fish\\Downloads\\clips');
   assert.equal(result.filename, 'a.zip');
@@ -267,9 +269,11 @@ test('sendToIdm queues with /a and reports a missing IDM or directory failure', 
         queueMicrotask(() => child.emit('spawn'));
         return child;
       },
+      resolveTaskId: async () => 4243,
     },
   );
   assert.equal(result.status, 'queued');
+  assert.equal(result.id, 4243);
   assert.equal(args.at(-1), '/a');
 
   await assert.rejects(

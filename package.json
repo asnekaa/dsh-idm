@@ -24,7 +24,7 @@
   "scripts": {
     "test": "node --test",
     "smoke": "node scripts/smoke-idm.mjs",
-    "check": "node --check index.js && node --check lib/idm.js && node --check lib/tools.js && node --check lib/guard.js"
+    "check": "node --check index.js && node --check lib/idm.js && node --check lib/tools.js && node --check lib/guard.js && node --check lib/tasks.js"
   },
   "engines": {
     "node": ">=20",
