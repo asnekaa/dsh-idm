@@ -8,7 +8,7 @@ Let DeepSeek Harness (DSH) hand file downloads to **Internet Download Manager (I
 
 - **`idm_download`**: hands a download URL to the local IDM installation, optionally choosing a destination folder, a file name, and whether to start immediately or only add the link to IDM's queue; returns the task id for later progress checks.
 - **`idm_list`**: lists IDM download tasks, newest first, with status (downloading, queued, completed, stopped/cancelled, failed), file name, progress, speed, and save path; can filter by status and limit the count.
-- **`idm_progress`**: shows one task's status, downloaded and total size, percentage, current speed, remaining time, save path, URL, and last error/message.
+- **`idm_progress`**: shows one task's status, downloaded and total size, percentage, current speed, remaining time, save path, URL, and last error/message; completed tasks are checked on disk for existence and matching size.
 - **`idm_status`**: reports whether IDM is installed, its version, the `IDMan.exe` path, and whether IDM is running.
 - **Prefers IDM automatically**: while the plugin is enabled, DSH receives tool guidance to use `idm_download` instead of `curl`, `wget`, or PowerShell when it needs to save a remote file to disk. Reading web content still uses `web_fetch`.
 - **Blocks shell downloads**: while IDM can be detected, shell commands that save a download to disk (`curl -o/-O`, `wget`, `curl`/`wget` `> file` redirection, PowerShell `Invoke-WebRequest`/`Invoke-RestMethod -OutFile`, `Start-BitsTransfer -Destination`) are refused before running with a pointer to `idm_download`. Shell tools are recognized by their `command` parameter, not by tool name. When IDM cannot be found they are allowed so the download can still happen another way.
@@ -51,7 +51,7 @@ With the plugin enabled, DSH's tool list gains `idm_download`, `idm_list`, `idm_
 | Parameter  | Required | Meaning                                                                                                                                                                       |
 | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `url`      | yes      | An `http`, `https`, or `ftp` download link.                                                                                                                                   |
-| `path`     | no       | Destination directory. Absolute paths are used directly; relative paths resolve inside the default download directory; missing directories are created. Omit to use the default. |
+| `path`     | no       | Destination directory. Absolute paths are used directly; relative paths resolve inside the default download directory and cannot escape it with `..`; missing directories are created. Omit to use the default. |
 | `filename` | no       | A plain file name without folders. Omit to let IDM choose from the URL or the server response.                                                                                |
 | `start`    | no       | Defaults to `true` (start now). Set to `false` to add the link to IDM's queue without starting it (`/a`).                                                                     |
 
@@ -97,7 +97,7 @@ The task list and progress are read from IDM's download records in the registry 
 
 Verified locally:
 
-- `npm test`: all 44 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard, task list and progress).
+- `npm test`: all 50 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard, task list and progress).
 - `npm run smoke`: serves a tiny file over a temporary local HTTP address, downloads it through real IDM, and compares the contents.
 - Installed in DSH `0.3.0-rc.4`; live `idm_status`, `idm_download`, `idm_list`, and `idm_progress` calls downloaded a file through IDM, listed tasks, and read progress (Windows, IDM `v6.43b18 Full`).
 
@@ -132,7 +132,7 @@ locale/                English and Chinese Plugin Manager metadata
 - A successful result means the request was handed to IDM, not that the download finished.
 - No pause, resume, cancel, or delete of IDM tasks; task list and progress come from the records IDM writes to the registry, may lag slightly, and show the last saved state while IDM is not running.
 - Only `http`, `https`, and `ftp` links are accepted.
-- The shell download guard is a workflow preference, not a security boundary: it only recognizes common single-literal-URL forms and lets ambiguous commands (scripts, heredocs, substitutions, multiple URLs) through, as well as commands with custom headers, cookies, auth, or POST data (idm_download cannot forward those). It also cannot stop `web_fetch` followed by a local file write, or package-manager installs.
+- The shell download guard is a workflow preference, not a security boundary: it only recognizes common single-literal-URL forms and lets ambiguous commands (scripts, heredocs, substitutions, multiple URLs, URLs held in variables) through, as well as commands with custom headers, cookies, auth, or POST data (idm_download cannot forward those). It also cannot stop `web_fetch` followed by a local file write, or package-manager installs. For PowerShell tools it also handles `$`-variable paths, backtick line continuations, parameter abbreviations such as `-Out`/`-Dest`, the `curl`/`wget` aliases, and `powershell -Command`/`-EncodedCommand` wrappers.
 
 ## Disclaimer
 

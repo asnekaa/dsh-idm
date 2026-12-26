@@ -7,6 +7,7 @@ import {
   buildIdmArgs,
   commonIdmPaths,
   detectIdm,
+  detectIdmAsync,
   expandPath,
   isIdmRunning,
   launchIdm,
@@ -27,10 +28,16 @@ class FakeChild extends EventEmitter {
     super();
     this.pid = 4242;
     this.unrefed = false;
+    this.killed = false;
   }
 
   unref() {
     this.unrefed = true;
+  }
+
+  kill() {
+    this.killed = true;
+    return true;
   }
 }
 
@@ -121,6 +128,28 @@ test('detectIdm falls back from IDM_PATH to the registry and common folders', ()
   assert.ok(absent.checked.length >= 2);
 });
 
+test('detectIdmAsync reads the registry without blocking and applies the same precedence', async () => {
+  const registryExe = 'D:\\Application\\Internet Download Manager\\IDMan.exe';
+  const readRegistryValue = async (name) => (name === 'idmvers' ? 'v6.43b18 Full' : registryExe);
+  const found = await detectIdmAsync({}, {
+    env: BASE_ENV,
+    existsSync: (candidate) => candidate === registryExe,
+    readRegistryValue,
+  });
+  assert.equal(found.found, true);
+  assert.equal(found.source, 'registry');
+  assert.equal(found.exePath, registryExe);
+  assert.equal(found.version, 'v6.43b18 Full');
+
+  const missing = await detectIdmAsync({ idmPath: 'D:\\Wrong\\IDMan.exe' }, {
+    env: BASE_ENV,
+    existsSync: () => false,
+    readRegistryValue,
+  });
+  assert.equal(missing.found, false);
+  assert.match(missing.reason, /configured idmPath does not exist/i);
+});
+
 test('resolveDownloadDirectory handles defaults, relative paths, absolute paths, tilde, and config', () => {
   assert.equal(resolveDownloadDirectory(undefined, {}, BASE_ENV), 'C:\\Users\\fish\\Downloads');
   assert.equal(resolveDownloadDirectory('clips', {}, BASE_ENV), 'C:\\Users\\fish\\Downloads\\clips');
@@ -130,6 +159,9 @@ test('resolveDownloadDirectory handles defaults, relative paths, absolute paths,
   assert.equal(resolveDownloadDirectory('clips', { defaultDirectory: 'D:\\Downloads' }, BASE_ENV), 'D:\\Downloads\\clips');
   assert.equal(resolveDownloadDirectory(undefined, { defaultDirectory: 'saved' }, BASE_ENV), 'C:\\Users\\fish\\saved');
   assert.throws(() => resolveDownloadDirectory(42, {}, BASE_ENV), (error) => error.code === 'IDM_PATH_INVALID');
+  assert.throws(() => resolveDownloadDirectory('..\\escape', {}, BASE_ENV), (error) => error.code === 'IDM_PATH_INVALID');
+  assert.throws(() => resolveDownloadDirectory('clips\\..\\..\\escape', {}, BASE_ENV), (error) => error.code === 'IDM_PATH_INVALID');
+  assert.throws(() => resolveDownloadDirectory('..', { defaultDirectory: 'D:\\Downloads' }, BASE_ENV), (error) => error.code === 'IDM_PATH_INVALID');
 });
 
 test('validateFilename trims outer spaces and rejects path separators, reserved names, and trailing dots', () => {
@@ -198,6 +230,7 @@ test('launchIdm times out when the process never reports spawn or error', async 
     launchIdm('D:\\IDM\\IDMan.exe', [], { spawn: () => child, timeoutMs: 20 }),
     (error) => error instanceof IdmError && error.code === 'IDM_LAUNCH_FAILED' && /Timed out/.test(error.message),
   );
+  assert.equal(child.killed, true);
   assert.equal(child.unrefed, true);
 });
 

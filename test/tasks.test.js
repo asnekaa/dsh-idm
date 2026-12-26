@@ -7,6 +7,7 @@ import {
   listTaskIds,
   normalizeTask,
   parseTaskId,
+  verifyTaskFile,
   waitForNewTaskId,
 } from '../lib/tasks.js';
 import {
@@ -199,6 +200,36 @@ test('byte and duration formatting', () => {
   assert.equal(formatDuration(45), '45s');
   assert.equal(formatDuration(125), '2m 5s');
   assert.equal(formatDuration(3725), '1h 2m');
+});
+
+test('verifyTaskFile checks existence and size for completed tasks', () => {
+  const completed = normalizeTask({ ...SAMPLE, status: 'completed', statusCode: 3, downloaded: 5680522464 });
+  const matching = verifyTaskFile(completed, { statSync: () => ({ isFile: () => true, size: 5680522464 }) });
+  assert.equal(matching.fileExists, true);
+  assert.equal(matching.fileSizeOnDisk, 5680522464);
+  assert.equal(matching.fileSizeMatches, true);
+  assert.equal(matching.verified, true);
+  assert.match(formatTaskProgress(matching), /File check: present.*size matches/);
+
+  const wrongSize = verifyTaskFile(completed, { statSync: () => ({ isFile: () => true, size: 123 }) });
+  assert.equal(wrongSize.fileExists, true);
+  assert.equal(wrongSize.fileSizeMatches, false);
+  assert.equal(wrongSize.verified, false);
+  assert.match(formatTaskLine(wrongSize), /\[file size mismatch\]/);
+  assert.match(formatTaskProgress(wrongSize), /File check: size mismatch/);
+
+  const missing = verifyTaskFile(completed, {
+    statSync: () => {
+      throw new Error('ENOENT');
+    },
+  });
+  assert.equal(missing.fileExists, false);
+  assert.equal(missing.verified, false);
+  assert.match(formatTaskLine(missing), /\[file missing on disk\]/);
+  assert.match(formatTaskProgress(missing), /File check: file not found on disk/);
+
+  const downloading = verifyTaskFile(normalizeTask(SAMPLE), { statSync: () => ({ isFile: () => true, size: 1 }) });
+  assert.equal(downloading.verified, null);
 });
 
 test('task formatting for list and progress output', () => {

@@ -78,6 +78,58 @@ test('inspectShellDownload detects PowerShell download-to-file cmdlets', () => {
   assert.equal(inspectShellDownload(`iwr ${URL_A}`), undefined);
 });
 
+test('PowerShell dialect recognizes variables, abbreviations, and line continuations', () => {
+  assert.deepEqual(
+    inspectShellDownload(`Invoke-WebRequest ${URL_A} -OutFile "$env:TEMP\\a.zip"`, { dialect: 'pwsh' }),
+    { rule: 'Invoke-WebRequest -OutFile', url: URL_A, target: '$env:TEMP\\a.zip' },
+  );
+  assert.equal(
+    inspectShellDownload(`$ProgressPreference = 'SilentlyContinue'; iwr ${URL_A} -OutFile $env:TEMP\\a.zip`, { dialect: 'pwsh' }).target,
+    '$env:TEMP\\a.zip',
+  );
+  assert.equal(inspectShellDownload(`iwr ${URL_A} -Out a.zip`, { dialect: 'pwsh' }).target, 'a.zip');
+  assert.equal(inspectShellDownload(`iwr ${URL_A} -OutF a.zip`, { dialect: 'pwsh' }).target, 'a.zip');
+  assert.equal(inspectShellDownload(`iwr ${URL_A} -OutFile:a.zip`, { dialect: 'pwsh' }).target, 'a.zip');
+  assert.equal(
+    inspectShellDownload(`Invoke-WebRequest \`\n  -Uri ${URL_A} \`\n  -OutFile a.zip`, { dialect: 'pwsh' }).target,
+    'a.zip',
+  );
+  assert.equal(
+    inspectShellDownload(`Start-BitsTransfer -Source ${URL_A} -Dest a.zip`, { dialect: 'pwsh' }).rule,
+    'Start-BitsTransfer -Destination',
+  );
+  // Without the PowerShell dialect the same $-variable command stays unexamined.
+  assert.equal(inspectShellDownload(`Invoke-WebRequest ${URL_A} -OutFile $env:TEMP\\a.zip`), undefined);
+});
+
+test('PowerShell aliases curl/wget with -OutFile are recognized in pwsh dialect', () => {
+  assert.deepEqual(
+    inspectShellDownload(`curl ${URL_A} -OutFile a.zip`, { dialect: 'pwsh' }),
+    { rule: 'Invoke-WebRequest -OutFile (PowerShell curl/wget alias)', url: URL_A, target: 'a.zip' },
+  );
+  assert.deepEqual(
+    inspectShellDownload(`wget ${URL_A} -Out b.zip`, { dialect: 'pwsh' }),
+    { rule: 'Invoke-WebRequest -OutFile (PowerShell curl/wget alias)', url: URL_A, target: 'b.zip' },
+  );
+});
+
+test('powershell/pwsh wrapper commands are decoded and inspected', () => {
+  assert.equal(
+    inspectShellDownload(`powershell.exe -NoProfile -Command 'iwr ${URL_A} -OutFile $env:TEMP\\a.zip'`).target,
+    '$env:TEMP\\a.zip',
+  );
+  assert.equal(
+    inspectShellDownload(`pwsh -NoProfile -c "wget ${URL_A} -Out a.zip"`).target,
+    'a.zip',
+  );
+  const encoded = Buffer.from(`Invoke-WebRequest ${URL_A} -OutFile a.zip`, 'utf16le').toString('base64');
+  assert.equal(
+    inspectShellDownload(`powershell -NoProfile -EncodedCommand ${encoded}`).target,
+    'a.zip',
+  );
+  assert.equal(inspectShellDownload('powershell -NoProfile -File download.ps1'), undefined);
+});
+
 test('inspectShellDownload ignores scripts, substitutions, and unrelated commands', () => {
   assert.equal(inspectShellDownload('bash download.sh'), undefined);
   assert.equal(inspectShellDownload('node download.cjs --help'), undefined);
@@ -149,6 +201,27 @@ test('the guard denies disk-writing shell calls and delegates the rest', async (
   assert.deepEqual(await guard(shellCall(`wget ${URL_A}`, { script_path: 'x.sh' }), next), { kind: 'allow' });
   assert.deepEqual(await guard(shellCall(7), next), { kind: 'allow' });
   assert.equal(nextCalls, 5);
+});
+
+test('the guard gives PowerShell tools the pwsh dialect', async () => {
+  const next = async () => ({ kind: 'allow' });
+  const guard = createShellDownloadGuard({}, { detect: () => ({ found: true }) });
+  const pwshCall = {
+    name: 'pwsh',
+    definition: {
+      name: 'pwsh',
+      description: 'Execute PowerShell commands',
+      parameters: { type: 'object', properties: { command: { type: 'string' } } },
+    },
+    arguments: { command: `Invoke-WebRequest ${URL_A} -OutFile "$env:TEMP\\a.zip"` },
+  };
+  const decision = await guard(pwshCall, next);
+  assert.equal(decision.kind, 'deny');
+  assert.equal(decision.info.code, 'IDM_SHELL_DOWNLOAD_BLOCKED');
+  assert.match(decision.reason, /\$env:TEMP/);
+
+  const quotedWrapper = shellCall(`powershell.exe -NoProfile -Command 'iwr ${URL_A} -OutFile $env:TEMP\\a.zip'`);
+  assert.equal((await guard(quotedWrapper, next)).kind, 'deny');
 });
 
 test('refusalReason names the URL, target, and the alternative tool', () => {
