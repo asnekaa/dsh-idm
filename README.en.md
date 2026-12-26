@@ -19,7 +19,7 @@ Let DeepSeek Harness (DSH) hand file downloads to **Internet Download Manager (I
 ## Requirements
 
 - Windows 10 or 11
-- DSH `0.3.0-rc.4` or a compatible `0.3.x` release (`engines.dsh` is `^0.3.0-rc.4`)
+- DSH `0.3.0-rc.5` or a compatible `0.3.x` release (`engines.dsh` is `^0.3.0-rc.5`)
 - A working Internet Download Manager installation (IDM 6.x)
 - No build step and no runtime npm dependencies
 
@@ -97,9 +97,9 @@ The task list and progress are read from IDM's download records in the registry 
 
 Verified locally:
 
-- `npm test`: all 50 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard, task list and progress).
+- `npm test`: all 52 tests pass (config, detection, paths, file names, URLs, arguments, launch, status formatting, plugin entry, shell download guard, task list and progress).
 - `npm run smoke`: serves a tiny file over a temporary local HTTP address, downloads it through real IDM, and compares the contents.
-- Installed in DSH `0.3.0-rc.4`; live `idm_status`, `idm_download`, `idm_list`, and `idm_progress` calls downloaded a file through IDM, listed tasks, and read progress (Windows, IDM `v6.43b18 Full`).
+- On DSH `0.3.0-rc.4` / `0.3.0-rc.5`; live `idm_status`, `idm_download`, `idm_list`, and `idm_progress` calls downloaded a file through IDM, listed tasks, and read progress (Windows, IDM `v6.43b18 Full`).
 
 ## Development
 
@@ -132,7 +132,7 @@ locale/                English and Chinese Plugin Manager metadata
 - A successful result means the request was handed to IDM, not that the download finished.
 - No pause, resume, cancel, or delete of IDM tasks; task list and progress come from the records IDM writes to the registry, may lag slightly, and show the last saved state while IDM is not running.
 - Only `http`, `https`, and `ftp` links are accepted.
-- The shell download guard is a workflow preference, not a security boundary: it only recognizes common single-literal-URL forms and lets ambiguous commands (scripts, heredocs, substitutions, multiple URLs, URLs held in variables) through, as well as commands with custom headers, cookies, auth, or POST data (idm_download cannot forward those). It also cannot stop `web_fetch` followed by a local file write, or package-manager installs. For PowerShell tools it also handles `$`-variable paths, backtick line continuations, parameter abbreviations such as `-Out`/`-Dest`, the `curl`/`wget` aliases, and `powershell -Command`/`-EncodedCommand` wrappers.
+- The shell download guard is a workflow preference, not a security boundary: it only recognizes common single-literal-URL forms and lets ambiguous commands (scripts, heredocs, substitutions, multiple URLs, URLs held in variables) through, as well as commands with custom headers, cookies, auth, or POST data (idm_download cannot forward those). It also cannot stop `web_fetch` followed by a local file write, or package-manager installs. For PowerShell tools it also handles `$`-variable paths, backtick line continuations, parameter abbreviations such as `-Out`/`-Dest`, the `curl`/`wget` aliases, and `powershell -Command`/`-EncodedCommand` wrappers; combined curl/wget short flags such as `-sSLo` or `-4o`, direct pipelines into `tee`/`Out-File`/`Set-Content`, and redirection after `cat` are also recognized. Output transformed by `gzip`/`jq`/`head` and similar commands is treated as processed output and allowed.
 
 ## Disclaimer
 

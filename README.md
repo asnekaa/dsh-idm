@@ -19,7 +19,7 @@
 ## 要求
 
 - Windows 10 / 11
-- DSH `0.3.0-rc.4` 或兼容的 `0.3.x`（`engines.dsh` 为 `^0.3.0-rc.4`）
+- DSH `0.3.0-rc.5` 或兼容的 `0.3.x`（`engines.dsh` 为 `^0.3.0-rc.5`）
 - 已安装可用的 Internet Download Manager（IDM 6.x）
 - 不需要构建，也没有运行时 npm 依赖
 
@@ -97,9 +97,9 @@ IDMan.exe /d <url> /p <directory> [/f <filename>] /n [/a]
 
 本机已验证：
 
-- `npm test`：50 个测试全部通过（配置、检测、路径、文件名、URL、参数、启动、状态格式、入口注册、shell 下载拦截、任务列表与进度）。
+- `npm test`：52 个测试全部通过（配置、检测、路径、文件名、URL、参数、启动、状态格式、入口注册、shell 下载拦截、任务列表与进度）。
 - `npm run smoke`：向本机临时 HTTP 地址提供一个小文件，经真实 IDM 下载后比对内容一致。
-- 装入 DSH `0.3.0-rc.4` 后，实际调用 `idm_status`、`idm_download`、`idm_list`、`idm_progress`，成功由 IDM 下载并校验文件内容、列出任务并查询任务进度（Windows，IDM `v6.43b18 Full`）。
+- 在 DSH `0.3.0-rc.4` / `0.3.0-rc.5` 上，实际调用 `idm_status`、`idm_download`、`idm_list`、`idm_progress`，成功由 IDM 下载并校验文件内容、列出任务并查询任务进度（Windows，IDM `v6.43b18 Full`）。
 
 ## 开发
 
@@ -132,7 +132,7 @@ locale/                插件管理器显示的中英文元数据
 - 工具返回的是“已交给 IDM”，不是“下载完成”。
 - 不暂停、继续、取消或删除 IDM 任务；任务列表和进度来自 IDM 写入注册表的记录，可能略有延迟，IDM 未运行时是上次保存的状态。
 - 目前只接受 `http`、`https`、`ftp` 链接。
-- shell 下载拦截只是工作流偏好，不是安全边界：只识别单个字面 URL 的常见写法，脚本文件、heredoc、命令替换、多 URL、URL 放在变量里等有歧义的命令会放行；带自定义请求头、Cookie、认证或 POST 数据的命令也会放行（`idm_download` 无法转发这些语义）；它也拦不住 `web_fetch` 之后自己写文件或包管理器安装。PowerShell 工具还支持 `$` 变量路径、反引号续行、`-Out`/`-Dest` 等参数缩写、`curl`/`wget` 别名和 `powershell -Command`/`-EncodedCommand` 包装。
+- shell 下载拦截只是工作流偏好，不是安全边界：只识别单个字面 URL 的常见写法，脚本文件、heredoc、命令替换、多 URL、URL 放在变量里等有歧义的命令会放行；带自定义请求头、Cookie、认证或 POST 数据的命令也会放行（`idm_download` 无法转发这些语义）；它也拦不住 `web_fetch` 之后自己写文件或包管理器安装。PowerShell 工具还支持 `$` 变量路径、反引号续行、`-Out`/`-Dest` 等参数缩写、`curl`/`wget` 别名和 `powershell -Command`/`-EncodedCommand` 包装；curl/wget 的组合短参数（如 `-sSLo`、`-4o`）、直接管道到 `tee`/`Out-File`/`Set-Content` 或经 `cat` 后重定向落盘也能识别。经过 `gzip`/`jq`/`head` 等命令处理的输出不再算原始下载，会放行。
 
 ## 声明
 

@@ -50,6 +50,7 @@ test('inspectShellDownload detects curl disk writes only', () => {
   assert.equal(inspectShellDownload(`curl ${URL_A} 2>err.log`), undefined);
   assert.equal(inspectShellDownload(`curl ${URL_A} 2>&1`), undefined);
   assert.deepEqual(inspectShellDownload(`curl ${URL_A} >& a.zip`), { rule: 'output redirection', url: URL_A, target: 'a.zip' });
+  assert.deepEqual(inspectShellDownload(`curl ${URL_A} >| a.zip`), { rule: 'output redirection', url: URL_A, target: 'a.zip' });
 });
 
 test('inspectShellDownload detects wget disk writes only', () => {
@@ -141,6 +142,60 @@ test('inspectShellDownload ignores scripts, substitutions, and unrelated command
   assert.equal(inspectShellDownload('curl -o a.zip file:///C:/a.txt'), undefined);
 });
 
+test('combined curl/wget short flags and stdout targets are handled correctly', () => {
+  assert.equal(inspectShellDownload(`curl -sSLo a.zip ${URL_A}`).target, 'a.zip');
+  assert.equal(inspectShellDownload(`curl -sSLoa.zip ${URL_A}`).target, 'a.zip');
+  assert.equal(inspectShellDownload(`curl -4o a.zip ${URL_A}`).target, 'a.zip');
+  assert.equal(inspectShellDownload(`curl -6Lo a.zip ${URL_A}`).target, 'a.zip');
+  assert.equal(inspectShellDownload(`curl -sSLO ${URL_A}`).rule, 'curl -O/--remote-name');
+  assert.equal(inspectShellDownload(`curl -4O ${URL_A}`).rule, 'curl -O/--remote-name');
+  assert.equal(inspectShellDownload(`curl -4LO ${URL_A}`).rule, 'curl -O/--remote-name');
+  assert.equal(inspectShellDownload(`wget -qO a.zip ${URL_A}`).target, 'a.zip');
+  assert.equal(inspectShellDownload(`wget -4O a.zip ${URL_A}`).target, 'a.zip');
+  assert.equal(inspectShellDownload(`wget -O a.zip ${URL_A}`).target, 'a.zip');
+  // A parameter value that happens to look like -o must not become the output flag.
+  assert.equal(inspectShellDownload(`curl -w -o ${URL_A}`), undefined);
+  // Attached values of short options (which may contain the letter o) are not flags.
+  assert.equal(inspectShellDownload(`curl -HContent-Type:application/json ${URL_A}`), undefined);
+  assert.equal(inspectShellDownload(`curl -dfoo=bar ${URL_A}`), undefined);
+  assert.equal(inspectShellDownload(`curl -wfoo ${URL_A}`), undefined);
+  assert.equal(inspectShellDownload(`curl -Ao ${URL_A}`), undefined);
+  // Writing to stdout or a null device is not a disk download.
+  assert.equal(inspectShellDownload(`wget -O - ${URL_A}`), undefined);
+  assert.equal(inspectShellDownload(`wget -O /dev/null ${URL_A}`), undefined);
+  assert.equal(inspectShellDownload(`wget --output-document - ${URL_A}`), undefined);
+  assert.equal(inspectShellDownload(`wget -qO - ${URL_A}`), undefined);
+  assert.equal(inspectShellDownload(`wget -qO- ${URL_A} | tar xz`), undefined);
+});
+
+test('downloads piped into tee, Out-File, Set-Content, or redirection are blocked', () => {
+  assert.equal(inspectShellDownload(`curl ${URL_A} | tee a.zip`).target, 'a.zip');
+  assert.equal(inspectShellDownload(`wget -O - ${URL_A} | tee a.zip`).target, 'a.zip');
+  assert.equal(inspectShellDownload(`curl ${URL_A} | cat > a.zip`).target, 'a.zip');
+  assert.equal(
+    inspectShellDownload(`Invoke-WebRequest ${URL_A} | Out-File a.zip`, { dialect: 'pwsh' }).target,
+    'a.zip',
+  );
+  assert.equal(
+    inspectShellDownload(`Invoke-WebRequest ${URL_A} | Set-Content -Path a.zip`, { dialect: 'pwsh' }).target,
+    'a.zip',
+  );
+  assert.equal(
+    inspectShellDownload(`curl ${URL_A} | Out-File -FilePath a.zip`, { dialect: 'pwsh' }).target,
+    'a.zip',
+  );
+  // Piping to stdout/null, a non-download source, or a custom-request source stays allowed.
+  assert.equal(inspectShellDownload(`curl ${URL_A} | tee -`), undefined);
+  assert.equal(inspectShellDownload(`curl ${URL_A} | tee /dev/null`), undefined);
+  assert.equal(inspectShellDownload(`echo ${URL_A} | tee log.txt`), undefined);
+  assert.equal(inspectShellDownload(`curl -H "Authorization: Bearer x" ${URL_A} | tee a.zip`), undefined);
+  // Processed output (transformed by an intermediate command) is not a raw download.
+  assert.equal(inspectShellDownload(`curl ${URL_A} | gzip > a.gz`), undefined);
+  assert.equal(inspectShellDownload(`curl ${URL_A} | jq . > a.json`), undefined);
+  assert.equal(inspectShellDownload(`curl ${URL_A} | head -c 100 > preview.txt`), undefined);
+  assert.equal(inspectShellDownload(`curl ${URL_A} | gzip | tee a.gz`), undefined);
+});
+
 test('shell downloads needing headers, cookies, auth, or POST bodies are marked custom and allowed', async () => {
   assert.equal(inspectShellDownload(`curl -H "Authorization: Bearer x" -o a.zip ${URL_A}`).custom, true);
   assert.equal(inspectShellDownload(`curl -b "sid=1" -o a.zip ${URL_A}`).custom, true);
@@ -150,6 +205,8 @@ test('shell downloads needing headers, cookies, auth, or POST bodies are marked 
   assert.equal(inspectShellDownload(`wget -U "Mozilla/5.0" -O a.zip ${URL_A}`).custom, true);
   assert.equal(inspectShellDownload(`iwr ${URL_A} -OutFile a.zip -Headers @{ Authorization = "Bearer x" }`).custom, true);
   assert.equal(inspectShellDownload(`Invoke-WebRequest ${URL_A} -OutFile a.zip -Method Post -Body "a=1"`).custom, true);
+  assert.equal(inspectShellDownload(`Invoke-WebRequest ${URL_A} -OutFile a.zip -Method Get`, { dialect: 'pwsh' }).custom, undefined);
+  assert.equal(inspectShellDownload(`Invoke-WebRequest ${URL_A} -OutFile a.zip -Method:Post`, { dialect: 'pwsh' }).custom, true);
   // Plain downloads keep custom undefined.
   assert.equal(inspectShellDownload(`curl -sSL -o a.zip ${URL_A}`).custom, undefined);
   assert.equal(inspectShellDownload(`wget -q -O a.zip ${URL_A}`).custom, undefined);

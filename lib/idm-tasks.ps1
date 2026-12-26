@@ -3,15 +3,29 @@ param([int]$Id = 0)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-# IDM writes localised text and file names as UTF-8 bytes into ANSI strings,
-# so reverse that encoding when it produces valid text.
+# IDM writes UTF-8 bytes into ANSI strings. Use this system's ANSI code page
+# (not a hard-coded 936) so the reverse decoding works on every Windows locale.
+$ansi = [System.Text.Encoding]::Default
+if ($ansi.CodePage -eq 65001) {
+  $ansi = [System.Text.Encoding]::GetEncoding([System.Globalization.CultureInfo]::CurrentCulture.TextInfo.ANSICodePage)
+}
+$ansiStrict = [System.Text.Encoding]::GetEncoding(
+  $ansi.CodePage,
+  [System.Text.EncoderFallback]::ExceptionFallback,
+  [System.Text.DecoderFallback]::ExceptionFallback
+)
+$utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+
 function Convert-IdmText([string]$value, [switch]$KeepReplacement) {
   if ([string]::IsNullOrEmpty($value)) { return $null }
   try {
-    $bytes = [System.Text.Encoding]::GetEncoding(936).GetBytes($value)
-    $fixed = [System.Text.Encoding]::UTF8.GetString($bytes)
-    if (-not $KeepReplacement -and $fixed.IndexOf([char]0xFFFD) -ge 0) { return $value }
-    return $fixed
+    # Strict ANSI encoding rejects real Unicode text that is not representable
+    # in the ANSI code page, so it is returned unchanged instead of becoming '?'.
+    $bytes = $ansiStrict.GetBytes($value)
+    if ($KeepReplacement) {
+      return [System.Text.Encoding]::UTF8.GetString($bytes)
+    }
+    return $utf8Strict.GetString($bytes)
   } catch {
     return $value
   }
